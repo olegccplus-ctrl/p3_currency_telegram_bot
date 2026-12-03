@@ -1,28 +1,35 @@
 package com.skillbox.cryptobot.bot.command;
 
-import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import com.skillbox.cryptobot.service.Subscriptions;
+import com.skillbox.cryptobot.utils.TextUtil;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.telegram.telegrambots.extensions.bots.commandbot.commands.IBotCommand;
-import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.bots.AbsSender;
+import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
 @Service
-@Slf4j
-@AllArgsConstructor
-public class GetSubscriptionCommand implements IBotCommand {
+@RequiredArgsConstructor
+public class GetSubscriptionCommand extends ChatCommand {
+  private final Subscriptions subscriptions;
 
-    @Override
-    public String getCommandIdentifier() {
-        return "get_subscription";
-    }
+  @Override
+  public String getCommandIdentifier() {
+    return "get_subscription";
+  }
 
-    @Override
-    public String getDescription() {
-        return "Возвращает текущую подписку";
-    }
+  @Override
+  public String getDescription() {
+    return "Возвращает текущую подписку";
+  }
 
-    @Override
-    public void processMessage(AbsSender absSender, Message message, String[] arguments) {
-    }
+  @Override
+  protected void handle(AbsSender sender, long chatId, long userId, String[] arguments)
+      throws TelegramApiException {
+    var text =
+        subscriptions
+            .target(userId)
+            .map(price -> "Вы подписаны на стоимость биткоина " + TextUtil.toString(price) + " USD")
+            .orElse("Активные подписки отсутствуют");
+    reply(sender, chatId, text);
+  }
 }

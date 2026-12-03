@@ -1,8 +1,15 @@
 package com.skillbox.cryptobot.utils;
 
-public class TextUtil {
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Locale;
 
-    public static String toString(double value) {
-        return String.format("%.3f", value);
-    }
+public final class TextUtil {
+  private TextUtil() {}
+
+  public static String toString(BigDecimal price) {
+    var format = NumberFormat.getNumberInstance(Locale.forLanguageTag("ru-RU"));
+    format.setMaximumFractionDigits(Math.max(0, price.scale()));
+    return format.format(price);
+  }
 }

@@ -5,12 +5,11 @@ telegram:
     username: ${BOT_NAME}
     token: ${BOT_TOKEN}
     notify:
-      delay:
-        value: 10
-        unit: MINUTES
+      cooldown: PT10M
 
 binance:
   api:
+    poll-interval: PT2M
     getPrice: https://api.binance.com/api/v3/avgPrice?symbol=BTCUSDT
 
 db:
@@ -19,3 +18,12 @@ db:
   url: jdbc:postgresql://localhost:5432/db
   user: root
   password: root
+
+spring:
+  datasource:
+    url: ${db.url}
+    username: ${db.user}
+    password: ${db.password}
+  sql:
+    init:
+      mode: always

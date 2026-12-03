@@ -1,41 +1,46 @@
 package com.skillbox.cryptobot.client;
 
-import java.io.IOException;
-import java.util.concurrent.TimeUnit;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
-import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.util.EntityUtils;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
-@Slf4j
 public class BinanceClient {
-    private final HttpGet httpGet;
-    private final ObjectMapper mapper;
-    private final HttpClient httpClient;
+  private final HttpClient http =
+      HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+  private final ObjectMapper mapper = new ObjectMapper();
+  private final HttpRequest request;
 
-    public BinanceClient(@Value("${binance.api.getPrice}") String uri) {
-        httpGet = new HttpGet(uri);
-        mapper = new ObjectMapper();
-        httpClient = HttpClientBuilder.create()
-                .setSSLHostnameVerifier(new NoopHostnameVerifier())
-                .build();
+  public BinanceClient(@Value("${binance.api.getPrice}") URI uri) {
+    request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(10)).GET().build();
+  }
+
+  public BigDecimal getBitcoinPrice() throws IOException {
+    try {
+      var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+      if (response.statusCode() != 200) {
+        throw new IOException("Binance returned HTTP " + response.statusCode());
+      }
+      var root = mapper.readTree(response.body());
+      var raw = root == null ? "" : root.path("price").asText();
+      if (!raw.matches("[0-9]{1,20}(\\.[0-9]{1,16})?")) {
+        throw new IOException("Missing or invalid Binance price");
+      }
+      var price = new BigDecimal(raw);
+      if (price.signum() <= 0) {
+        throw new IOException("Non-positive Binance price");
+      }
+      return price;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException("Interrupted while requesting Binance price", e);
     }
-    public double getBitcoinPrice() throws IOException {
-        log.info("Performing client call to binanceApi to get bitcoin price");
-        try {
-            return mapper.readTree(EntityUtils.toString(httpClient.execute(httpGet).getEntity()))
-                    .path("price").asDouble();
-        } catch (IOException e) {
-            log.error("Error while getting price from binance", e);
-            throw e;
-        }
-    }
+  }
 }
